@@ -56,23 +56,6 @@
       </div>
     </div>
 
-    <!-- Kotak Input Token Peserta -->
-    <div id="tokenBox" class="mb-6 bg-white rounded-2xl p-5 border-2 border-teal-600/30 shadow-xs">
-      <label for="tokenInput" class="block text-sm font-extrabold text-slate-800 mb-1">
-        🔑 Masukkan Kode Token Peserta
-      </label>
-      <p class="text-xs text-slate-500 mb-3">
-        Isi kode unik dari panitia terlebih dahulu, lalu klik kartu peserta pilihan Anda di bawah (1 token hanya berlaku 1 kali).
-      </p>
-      <input
-        type="text"
-        id="tokenInput"
-        placeholder="Contoh: TBN01"
-        autocomplete="off"
-        class="w-full sm:max-w-xs uppercase font-bold tracking-widest text-base px-4 py-2.5 rounded-xl border-2 border-slate-300 focus:border-teal-600 focus:outline-none text-slate-900"
-      />
-    </div>
-
     <!-- Loading Indicator -->
     <div id="loadingBox" class="text-center py-16">
       <div class="inline-block w-10 h-10 border-4 border-teal-200 border-t-teal-700 rounded-full animate-spin"></div>
@@ -89,10 +72,10 @@
     <section id="sectionVote" class="hidden">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5 bg-white p-4 rounded-xl border border-slate-200">
         <p id="instructionText" class="text-sm text-slate-700 font-medium">
-          👆 Setelah mengisi Token di atas, klik langsung kartu peserta pilihan Anda (<strong>otomatis terkirim</strong>).
+          👆 Klik langsung pada salah satu kartu peserta di bawah untuk mengirim pilihan Anda (<strong>1 klik otomatis terkirim</strong>).
         </p>
         <button onclick="fetchData(true)" class="self-start sm:self-auto shrink-0 text-xs font-semibold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 px-3 py-1.5 rounded-lg transition">
-          🔄 Muat Ulang Daftar
+          🔄 Muat Ulang Data
         </button>
       </div>
 
@@ -107,15 +90,14 @@
   <div id="submittingOverlay" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl p-6 max-w-xs w-full text-center shadow-xl">
       <div class="inline-block w-10 h-10 border-4 border-teal-200 border-t-teal-700 rounded-full animate-spin"></div>
-      <p class="mt-3 font-bold text-slate-800">Memvalidasi Token & Mengirim...</p>
-      <p class="text-xs text-slate-500 mt-1">Mohon tunggu sebentar</p>
+      <p class="mt-3 font-bold text-slate-800">Mengirim Pilihan...</p>
+      <p class="text-xs text-slate-500 mt-1">Menyimpan suara Anda ke database panitia</p>
     </div>
   </div>
 
   <!-- Footer -->
   <footer class="mt-12 border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
     <p>Panitia Workshop TOT Pembuatan Praktik Baik Guru SD • Kabupaten Tuban 2026</p>
-    <p class="mt-1 text-slate-400">Perolehan suara dikelola secara tertutup oleh panitia.</p>
   </footer>
 
   <script>
@@ -124,10 +106,20 @@
     // =========================================================================
     const SCRIPT_URL = "PASTE_URL_WEB_APP_EXEC_ANDA_DI_SINI";
 
+    // Key penyimpanan browser untuk mengunci 1 perangkat = 1 kali suara
+    const STORAGE_VOTER_ID = "tot_tuban_2026_voter_id";
     const STORAGE_VOTED_ID = "tot_tuban_2026_voted_kandidat";
-    const STORAGE_USED_TOKEN = "tot_tuban_2026_used_token";
 
     let candidates = [];
+
+    function getVoterId() {
+      let id = localStorage.getItem(STORAGE_VOTER_ID);
+      if (!id) {
+        id = "VTR-" + Date.now() + "-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+        localStorage.setItem(STORAGE_VOTER_ID, id);
+      }
+      return id;
+    }
 
     function getVotedCandidateId() {
       return localStorage.getItem(STORAGE_VOTED_ID);
@@ -135,24 +127,20 @@
 
     function updateStatusBanner() {
       const votedId = getVotedCandidateId();
-      const usedToken = localStorage.getItem(STORAGE_USED_TOKEN);
       const banner = document.getElementById("statusBanner");
       const title = document.getElementById("statusTitle");
       const desc = document.getElementById("statusDesc");
       const instruction = document.getElementById("instructionText");
-      const tokenBox = document.getElementById("tokenBox");
 
       if (votedId) {
         const chosen = candidates.find(c => String(c.id) === String(votedId));
         const chosenName = chosen ? chosen.nama : `Peserta #${votedId}`;
         banner.className = "mb-6 rounded-2xl p-5 border bg-emerald-50 border-emerald-300 text-emerald-950 shadow-xs";
         title.textContent = "Terima kasih! Suara Anda berhasil dikirim.";
-        desc.textContent = `Pilihan Anda (${chosenName}) dengan token ${usedToken || ""} telah tercatat di database panitia. Hasil perolehan suara akan diumumkan langsung oleh panitia.`;
-        instruction.innerHTML = "✅ Voting selesai. Kode token Anda sudah digunakan.";
-        tokenBox.classList.add("hidden");
+        desc.textContent = `Pilihan Anda (${chosenName}) telah tersimpan ke database panitia.`;
+        instruction.innerHTML = "✅ Anda sudah menggunakan hak pilih pada perangkat ini.";
       } else {
         banner.classList.add("hidden");
-        tokenBox.classList.remove("hidden");
       }
     }
 
@@ -267,16 +255,6 @@
         return;
       }
 
-      const tokenInput = document.getElementById("tokenInput");
-      const tokenVal = tokenInput.value.trim().toUpperCase();
-
-      if (!tokenVal) {
-        alert("Silakan isi Kode Token Peserta di bagian atas terlebih dahulu sebelum memilih!");
-        tokenInput.focus();
-        tokenInput.scrollIntoView({ behavior: "smooth", block: "center" });
-        return;
-      }
-
       const overlay = document.getElementById("submittingOverlay");
       overlay.classList.remove("hidden");
 
@@ -287,7 +265,7 @@
             "Content-Type": "text/plain;charset=utf-8"
           },
           body: JSON.stringify({
-            token: tokenVal,
+            voterId: getVoterId(),
             kandidatId: kandidatId
           })
         });
@@ -297,7 +275,6 @@
 
         if (result.status === "success") {
           localStorage.setItem(STORAGE_VOTED_ID, String(kandidatId));
-          localStorage.setItem(STORAGE_USED_TOKEN, tokenVal);
 
           confetti({
             particleCount: 70,
@@ -310,6 +287,11 @@
           window.scrollTo({ top: 0, behavior: "smooth" });
         } else {
           alert(result.message || "Gagal menyimpan pilihan.");
+          if (result.message && result.message.includes("sudah pernah")) {
+            localStorage.setItem(STORAGE_VOTED_ID, String(kandidatId));
+            renderCandidates();
+            updateStatusBanner();
+          }
         }
       } catch (err) {
         overlay.classList.add("hidden");
